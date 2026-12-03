@@ -1,0 +1,1460 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Погоня 2D — бесконечный город</title>
+<style>
+  :root{--cyan:#3ad1ff;--red:#ff3b5c;--gold:#ffd166}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#07080d;color:#e9f2ff;
+    font:14px/1.45 "Segoe UI",Roboto,Helvetica,Arial,sans-serif;user-select:none}
+  #c{display:block;width:100vw;height:100vh}
+  .hud{position:fixed;inset:0;pointer-events:none;padding:16px 18px;
+    display:flex;flex-direction:column;justify-content:space-between}
+  .top,.bottom{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .bottom{align-items:flex-end}
+  .panel{background:rgba(8,12,20,.62);border:1px solid rgba(90,150,220,.2);border-radius:9px;
+    padding:9px 13px;backdrop-filter:blur(7px);box-shadow:0 10px 30px -16px #000}
+  .speed .v{font-size:36px;font-weight:800;line-height:1;color:#fff;letter-spacing:.5px;
+    text-shadow:0 0 22px rgba(58,209,255,.5)}
+  .speed .v small{font-size:12px;font-weight:600;color:#7fa6c9;margin-left:6px;letter-spacing:.05em}
+  .speed .sub{margin-top:4px;font-size:12px;color:#8fa9c6}
+  .right{text-align:right;font-size:12.5px;color:#a9c0d8;min-width:206px}
+  .right b{color:#fff}
+  .stars{font-size:17px;letter-spacing:2px;color:var(--gold);margin-bottom:3px;
+    text-shadow:0 0 14px rgba(255,209,102,.6)}
+  .keys{font-size:12px;color:#93acc4}
+  .keys b{color:#e9f2ff}
+  .msg{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);font-size:15px;font-weight:600;
+    color:#fff;opacity:0;transition:opacity .25s;text-shadow:0 2px 18px #000;white-space:nowrap}
+  .msg.on{opacity:1}
+  #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at center, rgba(255,0,40,0) 42%, rgba(255,0,40,.8) 100%)}
+  #vig{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%)}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 45%, rgba(10,18,32,.55), rgba(4,6,10,.93));
+    backdrop-filter:blur(3px);z-index:10;transition:opacity .45s}
+  .overlay.gone{opacity:0;pointer-events:none}
+  .overlay[hidden]{display:none}
+  .prow{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:12px 0;
+    font-size:13px;color:#a9c0d8}
+  .prow b{color:#fff;font-weight:600;min-width:140px;text-align:center}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:180px;height:4px;border-radius:3px;
+    background:linear-gradient(90deg,#3ad1ff,#1d6f8c);outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:#eaf9ff;box-shadow:0 0 12px rgba(58,209,255,.9)}
+  .mini{width:34px;height:30px;border-radius:8px;border:1px solid rgba(90,150,220,.35);
+    background:rgba(58,209,255,.08);color:#dff4ff;font-size:13px;cursor:pointer}
+  .mini:hover{background:rgba(58,209,255,.2)}
+  .btn2{pointer-events:auto;cursor:pointer;border:1px solid rgba(90,150,220,.4);border-radius:10px;
+    padding:11px 22px;font-size:13px;font-weight:600;color:#cfe9ff;background:rgba(58,209,255,.08);
+    transition:background .15s}
+  .btn2:hover{background:rgba(58,209,255,.2)}
+  .btns{display:flex;gap:10px;justify-content:center;margin-top:18px}
+  .radioPanel{font-size:12px;color:#9fc2de;display:flex;align-items:center;gap:8px}
+  .radioPanel b{color:#eaf9ff;font-weight:600}
+  .eq{display:inline-flex;gap:2px;align-items:flex-end;height:11px}
+  .eq i{display:block;width:3px;background:#3ad1ff;border-radius:1px;animation:eq .9s infinite ease-in-out}
+  .eq i:nth-child(2){animation-delay:.18s}
+  .eq i:nth-child(3){animation-delay:.36s}
+  @keyframes eq{0%,100%{height:3px}50%{height:11px}}
+  .card{width:min(580px,92vw);text-align:center;padding:32px 30px;
+    background:linear-gradient(180deg, rgba(20,28,44,.92), rgba(10,14,24,.95));
+    border:1px solid rgba(90,150,220,.28);border-radius:16px;box-shadow:0 30px 80px -30px #000}
+  .card h1{margin:0 0 6px;font-size:34px;letter-spacing:.06em;color:#fff}
+  .card h1 span{color:var(--cyan);text-shadow:0 0 26px rgba(58,209,255,.75)}
+  .card p{margin:0 0 18px;color:#9db4cb;font-size:14px}
+  .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:22px}
+  .badge{font-size:12px;padding:5px 11px;border-radius:20px;border:1px solid rgba(90,150,220,.3);
+    color:#bcd6ef;background:rgba(58,209,255,.07)}
+  .badge b{color:#fff}
+  .btn{pointer-events:auto;cursor:pointer;border:0;border-radius:10px;padding:14px 34px;
+    font-size:15px;font-weight:700;letter-spacing:.04em;color:#04121a;
+    background:linear-gradient(180deg,#6fe3ff,#25b6e6);box-shadow:0 12px 30px -12px rgba(58,209,255,.8);
+    transition:transform .15s, box-shadow .15s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 16px 36px -12px rgba(58,209,255,.95)}
+  .hint{margin-top:16px;font-size:12px;color:#7790a8}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="top">
+    <div class="panel speed">
+      <div class="v"><span id="spd">0</span><small>км/ч</small></div>
+      <div class="sub"><span id="dist">0.00</span> км · <span id="time">0:00</span></div>
+    </div>
+    <div class="panel right">
+      <div class="stars" id="stars">★☆☆☆☆</div>
+      <div>здоровье <b>∞</b> · патроны полиции <b>∞</b></div>
+      <div>экипажей в погоне: <b id="cops">0</b></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="panel keys"><b>W A S D</b> / стрелки — газ и руль · <b>Space</b> ручник ·
+      <b>R</b> сброс · <b>M</b> звук · <b>Esc</b> пауза</div>
+    <div class="panel radioPanel"><span class="eq"><i></i><i></i><i></i></span> РАДИО ·
+      <b id="trackHud">Ночная трасса</b></div>
+  </div>
+</div>
+
+<div id="msg" class="msg"></div>
+<div id="hurt"></div>
+<div id="vig"></div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1>ПОГОНЯ <span>2D</span></h1>
+    <p>Бесконечный ночной город сверху. Вы на мотоцикле, за вами полиция —
+      стреляют без ограничений, а у вас здоровье бесконечное.</p>
+    <div class="badges">
+      <div class="badge">здоровье <b>∞</b></div>
+      <div class="badge">патроны полиции <b>∞</b></div>
+      <div class="badge">город <b>без конца</b></div>
+    </div>
+    <button class="btn" id="btnStart">Начать погоню</button>
+    <div class="hint">WASD или стрелки — движение · Space — ручник · R — сброс · Esc — пауза</div>
+  </div>
+</div>
+
+<div id="pause" class="overlay" hidden>
+  <div class="card">
+    <h1>ПАУЗА</h1>
+    <div class="prow">
+      <span>Громкость</span>
+      <input id="vol" type="range" min="0" max="100" value="70">
+      <b id="volVal">70%</b>
+    </div>
+    <div class="prow">
+      <span>Радио</span>
+      <button class="mini" id="prevTrack">◀</button>
+      <b id="trackName">Ночная трасса</b>
+      <button class="mini" id="nextTrack">▶</button>
+    </div>
+    <div class="prow">
+      <span>Свои треки</span>
+      <button class="btn2" id="addTracks">Добавить файлы</button>
+      <input id="fileInput" type="file" accept="audio/*" multiple hidden>
+    </div>
+    <div class="btns">
+      <button class="btn" id="btnResume">Продолжить</button>
+      <button class="btn2" id="btnRestart">Заново</button>
+    </div>
+    <div class="hint">Esc — пауза · добавленные файлы играют по кругу</div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   ПОГОНЯ 2D — бесконечный ночной город, вид сверху
+   Чистый canvas 2D, без внешних библиотек
+   ========================================================================= */
+(function(){
+  'use strict';
+
+  /* ---------- утилиты ---------- */
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  var TAU = Math.PI * 2;
+  function wrapAngle(a){ while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
+  function makeRng(seed){
+    var a = seed >>> 0;
+    return function(){
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashInt(x, y){
+    var h = (x * 374761393 + y * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* ---------- холст ---------- */
+  var cvs = document.getElementById('c');
+  var ctx = cvs.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  var scale = 11;
+
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cvs.width = Math.floor(W * DPR);
+    cvs.height = Math.floor(H * DPR);
+    cvs.style.width = W + 'px';
+    cvs.style.height = H + 'px';
+    scale = clamp(Math.min(W / 70, H / 50), 8, 20);
+  }
+  window.addEventListener('resize', resize);
+
+  /* ---------- спрайты свечения ---------- */
+  function makeGlow(r, g, b){
+    var c = document.createElement('canvas');
+    c.width = c.height = 128;
+    var x = c.getContext('2d');
+    var gr = x.createRadialGradient(64, 64, 2, 64, 64, 63);
+    gr.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
+    gr.addColorStop(0.35, 'rgba(' + r + ',' + g + ',' + b + ',0.38)');
+    gr.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 128, 128);
+    return c;
+  }
+  var glowWarm = makeGlow(255, 214, 140);
+  var glowRed = makeGlow(255, 40, 60);
+  var glowBlue = makeGlow(60, 120, 255);
+  var glowCyan = makeGlow(80, 220, 255);
+
+  function makeCone(){
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 256;
+    var x = c.getContext('2d');
+    var gr = x.createLinearGradient(0, 256, 0, 0);
+    gr.addColorStop(0, 'rgba(255,238,190,0.45)');
+    gr.addColorStop(0.45, 'rgba(255,238,190,0.16)');
+    gr.addColorStop(1, 'rgba(255,238,190,0)');
+    x.fillStyle = gr;
+    x.beginPath();
+    x.moveTo(51, 256);
+    x.lineTo(77, 256);
+    x.lineTo(127, 0);
+    x.lineTo(1, 0);
+    x.closePath();
+    x.fill();
+    return c;
+  }
+  var coneSprite = makeCone();
+
+  /* ---------- мир ---------- */
+  var PITCH = 36, BLOCK = 22, ROAD = 14;
+  var ROAD_OFF = BLOCK + ROAD / 2;      // 29 — центр дороги
+  var MAX_SPEED = 111.2;                // м/с ≈ 400 км/ч
+  var POLICE_SPEED = 96;
+
+  var blockCache = new Map();
+
+  function getBlock(bx, bz){
+    var key = bx + ',' + bz;
+    var b = blockCache.get(key);
+    if (b) return b;
+    var rndB = makeRng(hashInt(bx, bz));
+    var ox = bx * PITCH, oz = bz * PITCH;
+    var buildings = [];
+    for (var qx = 0; qx < 2; qx++){
+      for (var qz = 0; qz < 2; qz++){
+        if (rndB() < 0.16) continue;
+        var w = 5 + rndB() * 5;
+        var d = 5 + rndB() * 5;
+        var cx = ox + qx * 11 + 5.5 + (rndB() - 0.5) * 1.0;
+        var cz = oz + qz * 11 + 5.5 + (rndB() - 0.5) * 1.0;
+        var windows = [];
+        var n = 4 + ((rndB() * 8) | 0);
+        for (var i = 0; i < n; i++){
+          windows.push({
+            x: cx + (rndB() - 0.5) * (w - 2.4),
+            z: cz + (rndB() - 0.5) * (d - 2.4),
+            c: rndB() < 0.72 ? '255,212,140' : '150,200,255',
+            a: 0.3 + rndB() * 0.5
+          });
+        }
+        buildings.push({
+          x: cx, z: cz, w: w, d: d,
+          tone: (rndB() * 10) | 0,
+          windows: windows
+        });
+      }
+    }
+    b = { buildings: buildings };
+    blockCache.set(key, b);
+    return b;
+  }
+
+  function pruneBlocks(px, pz){
+    if (blockCache.size < 360) return;
+    var cbx = Math.floor(px / PITCH), cbz = Math.floor(pz / PITCH);
+    blockCache.forEach(function(v, key){
+      var p = key.split(',');
+      var bx = +p[0], bz = +p[1];
+      if (Math.abs(bx - cbx) > 6 || Math.abs(bz - cbz) > 6) blockCache.delete(key);
+    });
+  }
+
+  function collideWorld(o, radius){
+    var bx0 = Math.floor((o.x - radius) / PITCH), bx1 = Math.floor((o.x + radius) / PITCH);
+    var bz0 = Math.floor((o.z - radius) / PITCH), bz1 = Math.floor((o.z + radius) / PITCH);
+    var hit = false;
+    for (var bx = bx0; bx <= bx1; bx++){
+      for (var bz = bz0; bz <= bz1; bz++){
+        var blk = getBlock(bx, bz);
+        for (var i = 0; i < blk.buildings.length; i++){
+          var b = blk.buildings[i];
+          var minX = b.x - b.w / 2, maxX = b.x + b.w / 2;
+          var minZ = b.z - b.d / 2, maxZ = b.z + b.d / 2;
+          var cx = clamp(o.x, minX, maxX);
+          var cz = clamp(o.z, minZ, maxZ);
+          var dx = o.x - cx, dz = o.z - cz;
+          var d2 = dx * dx + dz * dz;
+          if (d2 > radius * radius) continue;
+
+          var d = Math.sqrt(d2);
+          var nx, nz;
+          if (d < 1e-4){
+            var l = o.x - minX, r = maxX - o.x, u = o.z - minZ, dn = maxZ - o.z;
+            var m = Math.min(l, r, u, dn);
+            if (m === l){ nx = -1; nz = 0; }
+            else if (m === r){ nx = 1; nz = 0; }
+            else if (m === u){ nx = 0; nz = -1; }
+            else { nx = 0; nz = 1; }
+            d = 0;
+          } else {
+            nx = dx / d; nz = dz / d;
+          }
+          var push = radius - d;
+          o.x += nx * push;
+          o.z += nz * push;
+          hit = true;
+        }
+      }
+    }
+    return hit;
+  }
+
+  function freeAt(x, z, r){
+    var bx0 = Math.floor((x - r) / PITCH), bx1 = Math.floor((x + r) / PITCH);
+    var bz0 = Math.floor((z - r) / PITCH), bz1 = Math.floor((z + r) / PITCH);
+    for (var bx = bx0; bx <= bx1; bx++){
+      for (var bz = bz0; bz <= bz1; bz++){
+        var blk = getBlock(bx, bz);
+        for (var i = 0; i < blk.buildings.length; i++){
+          var b = blk.buildings[i];
+          var cx = clamp(x, b.x - b.w / 2, b.x + b.w / 2);
+          var cz = clamp(z, b.z - b.d / 2, b.z + b.d / 2);
+          var dx = x - cx, dz = z - cz;
+          if (dx * dx + dz * dz < r * r) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function blocked(ax, az, bx, bz){
+    var minX = Math.min(ax, bx) - 0.2, maxX = Math.max(ax, bx) + 0.2;
+    var minZ = Math.min(az, bz) - 0.2, maxZ = Math.max(az, bz) + 0.2;
+    var bx0 = Math.floor(minX / PITCH), bx1 = Math.floor(maxX / PITCH);
+    var bz0 = Math.floor(minZ / PITCH), bz1 = Math.floor(maxZ / PITCH);
+    for (var i = bx0; i <= bx1; i++){
+      for (var j = bz0; j <= bz1; j++){
+        var blk = getBlock(i, j);
+        for (var k = 0; k < blk.buildings.length; k++){
+          var b = blk.buildings[k];
+          if (segAABB(ax, az, bx, bz, b.x - b.w/2, b.x + b.w/2, b.z - b.d/2, b.z + b.d/2)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function segAABB(ax, az, bx, bz, minX, maxX, minZ, maxZ){
+    var t0 = 0, t1 = 1;
+    var dx = bx - ax, dz = bz - az;
+    var p = [-dx, dx, -dz, dz];
+    var q = [ax - minX, maxX - ax, az - minZ, maxZ - az];
+    for (var i = 0; i < 4; i++){
+      if (Math.abs(p[i]) < 1e-9){
+        if (q[i] < 0) return false;
+      } else {
+        var r = q[i] / p[i];
+        if (p[i] < 0){
+          if (r > t1) return false;
+          if (r > t0) t0 = r;
+        } else {
+          if (r < t0) return false;
+          if (r < t1) t1 = r;
+        }
+      }
+    }
+    return true;
+  }
+
+  /* ---------- состояние ---------- */
+  var car = {
+    x: 29, z: 29, vx: 0, vz: 0, h: 0,
+    wheel: 0
+  };
+  var cam = { x: 29, z: 29 };
+  var police = [];
+  var bullets = [];
+  var particles = [];
+  var keys = { up: false, down: false, left: false, right: false, space: false };
+
+  var running = false;
+  var paused = false;
+  var elapsed = 0;
+  var dist = 0;
+  var shakeAmt = 0;
+  var hurtT = 0;
+  var toastTimer = 0;
+  var spawnTimer = 1.2;
+  var saidAlarm = false;
+  var saidFire = false;
+  var soundOn = true;
+
+  /* ---------- UI ---------- */
+  var spdEl = document.getElementById('spd');
+  var distEl = document.getElementById('dist');
+  var timeEl = document.getElementById('time');
+  var starsEl = document.getElementById('stars');
+  var copsEl = document.getElementById('cops');
+  var msgEl = document.getElementById('msg');
+  var hurtEl = document.getElementById('hurt');
+  var startEl = document.getElementById('start');
+
+  function toast(text){
+    msgEl.textContent = text;
+    msgEl.classList.add('on');
+    toastTimer = 2.6;
+  }
+
+  /* ---------- частицы ---------- */
+  function burst(x, z, count, r, g, b, power){
+    for (var i = 0; i < count; i++){
+      var a = Math.random() * TAU;
+      var sp = rnd(3, power);
+      particles.push({
+        x: x, z: z,
+        vx: Math.cos(a) * sp,
+        vz: Math.sin(a) * sp,
+        life: rnd(0.25, 0.6),
+        max: 0.6,
+        r: r, g: g, b: b
+      });
+      if (particles.length > 260) particles.shift();
+    }
+  }
+
+  function updateParticles(dt){
+    for (var i = particles.length - 1; i >= 0; i--){
+      var p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0){ particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.z += p.vz * dt;
+      p.vx *= Math.exp(-2.4 * dt);
+      p.vz *= Math.exp(-2.4 * dt);
+    }
+  }
+
+  /* ---------- игрок ---------- */
+  function updatePlayer(dt){
+    var throttle = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+    var steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+
+    var fx = Math.sin(car.h), fz = -Math.cos(car.h);
+    var sx = Math.cos(car.h), sz = Math.sin(car.h);
+
+    var vF = car.vx * fx + car.vz * fz;
+    var vS = car.vx * sx + car.vz * sz;
+
+    if (throttle > 0) vF += 34 * dt * (1 - Math.min(1, Math.abs(vF) / MAX_SPEED));
+    else if (throttle < 0){
+      if (vF > 0.4) vF -= 58 * dt;
+      else vF = Math.max(-13, vF - 13 * dt);
+    } else {
+      vF *= Math.exp(-0.95 * dt);
+    }
+
+    if (keys.space) vF *= Math.exp(-0.55 * dt);
+
+    var grip = keys.space ? 1.5 : 8.2;
+    vS *= Math.exp(-grip * dt);
+
+    var spdK = Math.min(1, Math.abs(vF) / 8);
+    var dirK = vF >= 0 ? 1 : -1;
+    car.h += steer * 2.6 * spdK * (1 - 0.5 * Math.min(1, Math.abs(vF) / MAX_SPEED)) * dirK * dt;
+
+    vF = clamp(vF, -13, MAX_SPEED);
+
+    var fx2 = Math.sin(car.h), fz2 = -Math.cos(car.h);
+    var sx2 = Math.cos(car.h), sz2 = Math.sin(car.h);
+    car.vx = fx2 * vF + sx2 * vS;
+    car.vz = fz2 * vF + sz2 * vS;
+
+    var ox = car.x, oz = car.z;
+    car.x += car.vx * dt;
+    car.z += car.vz * dt;
+    dist += Math.hypot(car.x - ox, car.z - oz);
+
+    var speedNow = Math.hypot(car.vx, car.vz);
+    if (collideWorld(car, 1.0)){
+      car.vx *= 0.35;
+      car.vz *= 0.35;
+      if (speedNow > 7){
+        shakeAmt = Math.max(shakeAmt, 0.5);
+        burst(car.x, car.z, 6, 255, 200, 110, 8);
+        hurtT = Math.max(hurtT, 0.22);
+      }
+    }
+
+    car.wheel += vF * dt * 3.2;
+    car.lean = clamp(-(vS * 0.16 + steer * Math.min(1, Math.abs(vF) / 14) * 0.5), -0.6, 0.6);
+  }
+
+  /* ---------- полиция ---------- */
+  function spawnPolice(){
+    for (var attempt = 0; attempt < 40; attempt++){
+      var a = Math.random() * TAU;
+      var r = rnd(52, 95);
+      var x = car.x + Math.cos(a) * r;
+      var z = car.z + Math.sin(a) * r;
+      if (Math.random() < 0.5) x = ROAD_OFF + PITCH * Math.round((x - ROAD_OFF) / PITCH);
+      else z = ROAD_OFF + PITCH * Math.round((z - ROAD_OFF) / PITCH);
+      if (!freeAt(x, z, 3.2)) continue;
+
+      police.push({
+        x: x, z: z,
+        h: Math.atan2(car.x - x, -(car.z - z)),
+        speed: 8,
+        fireCd: rnd(1.2, 2.4),
+        strobe: Math.random() * 0.3,
+        wheel: 0
+      });
+
+      if (!saidAlarm){
+        saidAlarm = true;
+        toast('Полиция выехала на перехват');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function updatePolice(dt){
+    spawnTimer -= dt;
+    var want = Math.min(8, 1 + Math.floor(elapsed / 12));
+    if (police.length < want && spawnTimer <= 0){
+      spawnPolice();
+      spawnTimer = 1.7;
+    }
+
+    for (var i = 0; i < police.length; i++){
+      var p = police[i];
+
+      var tx = car.x + car.vx * 0.5;
+      var tz = car.z + car.vz * 0.5;
+      var dx = tx - p.x, dz = tz - p.z;
+      var d = Math.hypot(dx, dz) || 1;
+
+      var desired = Math.atan2(dx / d, -(dz / d));
+
+      var ax = p.x + Math.sin(p.h) * 9;
+      var az = p.z - Math.cos(p.h) * 9;
+      if (!freeAt(ax, az, 1.8)){
+        var la = p.h + 0.9, ra = p.h - 0.9;
+        var lf = freeAt(p.x + Math.sin(la) * 9, p.z - Math.cos(la) * 9, 1.8);
+        var rf = freeAt(p.x + Math.sin(ra) * 9, p.z - Math.cos(ra) * 9, 1.8);
+        if (lf && !rf) desired = la;
+        else if (rf && !lf) desired = ra;
+        else if (lf && rf) desired = la;
+      }
+
+      var diff = wrapAngle(desired - p.h);
+      var maxTurn = 2.4 * dt;
+      p.h += clamp(diff, -maxTurn, maxTurn);
+
+      var target = d > 24 ? POLICE_SPEED : POLICE_SPEED * 0.55;
+      p.speed += (target - p.speed) * Math.min(1, dt * 1.9);
+
+      p.x += Math.sin(p.h) * p.speed * dt;
+      p.z -= Math.cos(p.h) * p.speed * dt;
+
+      if (collideWorld(p, 1.5)){
+        p.speed *= 0.55;
+        if (Math.random() < 0.1) p.h += rnd(-1.1, 1.1);
+      }
+
+      // таран игрока
+      var cdx = p.x - car.x, cdz = p.z - car.z;
+      var cd = Math.hypot(cdx, cdz);
+      if (cd > 0.01 && cd < 3.3){
+        var nx = cdx / cd, nz = cdz / cd;
+        var push = (3.3 - cd) * 0.5;
+        p.x += nx * push; p.z += nz * push;
+        car.x -= nx * push; car.z -= nz * push;
+        car.vx *= 0.93; car.vz *= 0.93;
+        p.speed *= 0.8;
+        if (Math.random() < 0.3){
+          shakeAmt = Math.max(shakeAmt, 0.35);
+          burst(p.x, p.z, 4, 255, 220, 140, 6);
+        }
+      }
+
+      // расталкивание патрулей
+      for (var j = i + 1; j < police.length; j++){
+        var o = police[j];
+        var ox2 = o.x - p.x, oz2 = o.z - p.z;
+        var od = Math.hypot(ox2, oz2);
+        if (od > 0.01 && od < 3.0){
+          var onx = ox2 / od, onz = oz2 / od;
+          var op = (3.0 - od) * 0.5;
+          o.x += onx * op; o.z += onz * op;
+          p.x -= onx * op; p.z -= onz * op;
+        }
+      }
+
+      p.strobe -= dt;
+      if (p.strobe <= 0) p.strobe = 0.14;
+
+      // стрельба
+      p.fireCd -= dt;
+      if (p.fireCd <= 0){
+        var pd = Math.hypot(car.x - p.x, car.z - p.z);
+        if (pd < 40){
+          var aim = Math.atan2(car.x - p.x, -(car.z - p.z));
+          var da = Math.abs(wrapAngle(aim - p.h));
+          if (da < 0.75 && !blocked(p.x, p.z, car.x, car.z)){
+            fireBullet(p);
+            p.fireCd = rnd(0.32, 0.66);
+          } else {
+            p.fireCd = 0.18;
+          }
+        } else {
+          p.fireCd = 0.5;
+        }
+      }
+
+      p.wheel += p.speed * dt * 3.2;
+    }
+  }
+
+  /* ---------- пули ---------- */
+  function fireBullet(p){
+    var ang = Math.atan2(car.x - p.x, -(car.z - p.z)) + rnd(-0.055, 0.055);
+    var sp = 190;
+    bullets.push({
+      x: p.x + Math.sin(p.h) * 2.3,
+      z: p.z - Math.cos(p.h) * 2.3,
+      vx: Math.sin(ang) * sp,
+      vz: -Math.cos(ang) * sp,
+      life: 0.9
+    });
+    if (bullets.length > 90) bullets.shift();
+    burst(p.x + Math.sin(p.h) * 2.3, p.z - Math.cos(p.h) * 2.3, 2, 255, 220, 120, 4);
+
+    if (!saidFire){
+      saidFire = true;
+      toast('Полиция открыла огонь · патроны у них не кончаются');
+    }
+    playShot();
+  }
+
+  function updateBullets(dt){
+    for (var i = bullets.length - 1; i >= 0; i--){
+      var b = bullets[i];
+      b.life -= dt;
+      if (b.life <= 0){ bullets.splice(i, 1); continue; }
+
+      var px = b.x, pz = b.z;
+      b.x += b.vx * dt;
+      b.z += b.vz * dt;
+
+      // попадание в игрока
+      var d = distPointSeg(car.x, car.z, px, pz, b.x, b.z);
+      if (d < 1.35){
+        burst(b.x, b.z, 8, 255, 90, 60, 9);
+        hurtT = Math.max(hurtT, 0.5);
+        shakeAmt = Math.max(shakeAmt, 0.45);
+        playHit();
+        bullets.splice(i, 1);
+        continue;
+      }
+
+      // попадание в дом
+      if (!freeAt(b.x, b.z, 0.05)){
+        burst(b.x, b.z, 6, 255, 210, 120, 7);
+        bullets.splice(i, 1);
+      }
+    }
+  }
+
+  function distPointSeg(px, pz, ax, az, bx, bz){
+    var dx = bx - ax, dz = bz - az;
+    var L2 = dx * dx + dz * dz;
+    var t = L2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / L2 : 0;
+    t = clamp(t, 0, 1);
+    var cx = ax + dx * t, cz = az + dz * t;
+    return Math.hypot(px - cx, pz - cz);
+  }
+
+  /* ---------- радио ---------- */
+  var noiseBuf = null;
+  var SCALE = [0, 2, 3, 5, 7, 8, 10];
+  var RADIO_TRACKS = [
+    { name: 'Ночная трасса',  bpm: 118, root: 45, prog: [0, -4, 3, -2] },
+    { name: 'Неоновый дождь', bpm: 100, root: 50, prog: [0, 8, 5, 3] },
+    { name: 'Погоня',         bpm: 140, root: 40, prog: [0, 5, 3, -2] },
+    { name: 'Радио 2D',       bpm: 112, root: 48, prog: [0, 3, -2, 5] }
+  ];
+
+  var radio = {
+    ctx: null, master: null, music: null, fx: null,
+    index: 0, step: 0, nextTime: 0, timer: null,
+    playing: false, volume: 0.7, muted: false,
+    mode: 'synth', el: null,
+    user: [], userIndex: 0
+  };
+
+  function midiFreq(n){ return 440 * Math.pow(2, (n - 69) / 12); }
+
+  function initRadio(){
+    if (radio.ctx) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      var c = new AC();
+
+      var master = c.createGain();
+      master.gain.value = radio.volume;
+      master.connect(c.destination);
+
+      var music = c.createGain();
+      music.gain.value = 0.5;
+      music.connect(master);
+
+      var fx = c.createGain();
+      fx.gain.value = 0.45;
+      fx.connect(master);
+
+      noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.3), c.sampleRate);
+      var d = noiseBuf.getChannelData(0);
+      for (var i = 0; i < d.length; i++){
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+      }
+
+      radio.ctx = c;
+      radio.master = master;
+      radio.music = music;
+      radio.fx = fx;
+      radio.timer = setInterval(scheduler, 45);
+    } catch(e){ radio.ctx = null; }
+  }
+
+  function tone(type, freq, time, dur, gain, cutoff){
+    var c = radio.ctx;
+    if (!c) return;
+    var o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, time);
+
+    var g = c.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(gain, time + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    var f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = cutoff || 4000;
+    o.connect(f); f.connect(g); g.connect(radio.music);
+
+    o.start(time);
+    o.stop(time + dur + 0.05);
+  }
+
+  function kick(time, gain){
+    var c = radio.ctx;
+    var o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, time);
+    o.frequency.exponentialRampToValueAtTime(45, time + 0.13);
+    var g = c.createGain();
+    g.gain.setValueAtTime(gain, time);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
+    o.connect(g); g.connect(radio.music);
+    o.start(time); o.stop(time + 0.26);
+  }
+
+  function noiseHit(time, gain, type, freq){
+    var c = radio.ctx;
+    var s = c.createBufferSource();
+    s.buffer = noiseBuf;
+    var f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    var g = c.createGain();
+    g.gain.setValueAtTime(gain, time);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.13);
+    s.connect(f); f.connect(g); g.connect(radio.music);
+    s.start(time);
+  }
+
+  function playStep(step, time){
+    var track = RADIO_TRACKS[radio.index];
+    var bar = Math.floor(step / 16) % track.prog.length;
+    var inBar = step % 16;
+    var chord = track.root + track.prog[bar];
+
+    if (inBar % 8 === 0) tone('sawtooth', midiFreq(chord - 12), time, 0.55, 0.13, 420);
+    if (inBar % 4 === 2) tone('sawtooth', midiFreq(chord - 12), time, 0.22, 0.07, 360);
+
+    if (inBar % 2 === 0){
+      var arp = [0, 3, 7, 10, 7, 3][((step / 2) | 0) % 6];
+      tone('triangle', midiFreq(chord + 12 + arp), time, 0.17, 0.04, 3200);
+    }
+
+    if (inBar === 0 || inBar === 6 || inBar === 10){
+      var n = SCALE[(bar * 3 + inBar) % SCALE.length];
+      tone('square', midiFreq(chord + 24 + n), time, 0.28, 0.026, 2800);
+    }
+
+    if (inBar === 0 || inBar === 8 || inBar === 11) kick(time, 0.45);
+    if (inBar === 4 || inBar === 12) noiseHit(time, 0.14, 'bandpass', 1700);
+    if (inBar % 2 === 1) noiseHit(time, 0.028, 'highpass', 7000);
+  }
+
+  function scheduler(){
+    if (!radio.ctx || !radio.playing || radio.mode !== 'synth') return;
+    var c = radio.ctx;
+    if (c.state === 'suspended') return;
+    var track = RADIO_TRACKS[radio.index];
+    var stepDur = 60 / track.bpm / 4;
+    if (!radio.nextTime || radio.nextTime < c.currentTime - 0.4){
+      radio.nextTime = c.currentTime + 0.06;
+    }
+    while (radio.nextTime < c.currentTime + 0.25){
+      playStep(radio.step, radio.nextTime);
+      radio.step++;
+      radio.nextTime += stepDur;
+    }
+  }
+
+  function trackLabel(){
+    if (radio.mode === 'user' && radio.user[radio.userIndex]) return radio.user[radio.userIndex].name;
+    return RADIO_TRACKS[radio.index].name;
+  }
+
+  function updateTrackLabel(){
+    var name = trackLabel();
+    var a = document.getElementById('trackHud');
+    var b = document.getElementById('trackName');
+    if (a) a.textContent = name;
+    if (b) b.textContent = name;
+  }
+
+  function startRadio(){
+    initRadio();
+    if (!radio.ctx) return;
+    if (radio.ctx.state === 'suspended') radio.ctx.resume();
+    if (radio.mode === 'user' && radio.el) radio.el.play().catch(function(){});
+    radio.playing = true;
+    radio.nextTime = 0;
+    updateTrackLabel();
+  }
+
+  function pauseRadio(){
+    radio.playing = false;
+    if (radio.el) radio.el.pause();
+  }
+
+  function resumeRadio(){
+    if (radio.mode === 'user' && radio.el) radio.el.play().catch(function(){});
+    radio.playing = true;
+    radio.nextTime = 0;
+  }
+
+  function switchTrack(delta){
+    if (radio.mode === 'user' && radio.user.length){
+      radio.userIndex = (radio.userIndex + delta + radio.user.length) % radio.user.length;
+      if (!radio.el){
+        radio.el = new Audio();
+        radio.el.addEventListener('ended', function(){ switchTrack(1); });
+      }
+      radio.el.src = radio.user[radio.userIndex].url;
+      radio.el.volume = radio.muted ? 0 : radio.volume;
+      if (radio.playing) radio.el.play().catch(function(){});
+    } else {
+      radio.index = (radio.index + delta + RADIO_TRACKS.length) % RADIO_TRACKS.length;
+      radio.step = 0;
+      radio.nextTime = 0;
+    }
+    updateTrackLabel();
+  }
+
+  function setVolume(v){
+    radio.volume = clamp(v, 0, 1);
+    if (radio.master) radio.master.gain.value = radio.muted ? 0 : radio.volume;
+    if (radio.el) radio.el.volume = radio.muted ? 0 : radio.volume;
+    var vv = document.getElementById('volVal');
+    if (vv) vv.textContent = Math.round(radio.volume * 100) + '%';
+    var sl = document.getElementById('vol');
+    if (sl) sl.value = String(Math.round(radio.volume * 100));
+  }
+
+  function toggleMute(){
+    radio.muted = !radio.muted;
+    if (radio.master) radio.master.gain.value = radio.muted ? 0 : radio.volume;
+    if (radio.el) radio.el.volume = radio.muted ? 0 : radio.volume;
+    toast(radio.muted ? 'Звук выключен' : 'Звук включён');
+  }
+
+  function addUserFiles(files){
+    var added = 0;
+    var first = radio.user.length;
+    for (var i = 0; i < files.length; i++){
+      var f = files[i];
+      if (!f.type || f.type.indexOf('audio') !== 0) continue;
+      radio.user.push({
+        name: f.name.replace(/\.[^.]+$/, ''),
+        url: URL.createObjectURL(f)
+      });
+      added++;
+    }
+    if (!added) return;
+    radio.mode = 'user';
+    radio.userIndex = first;
+    if (!radio.el){
+      radio.el = new Audio();
+      radio.el.addEventListener('ended', function(){ switchTrack(1); });
+    }
+    radio.el.src = radio.user[radio.userIndex].url;
+    radio.el.volume = radio.muted ? 0 : radio.volume;
+    if (radio.playing) radio.el.play().catch(function(){});
+    updateTrackLabel();
+    toast('Добавлено треков: ' + added);
+  }
+
+  function playShot(){
+    if (!radio.ctx || radio.muted) return;
+    var c = radio.ctx;
+    var s = c.createBufferSource();
+    s.buffer = noiseBuf;
+    var f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 1500;
+    var g = c.createGain();
+    g.gain.value = 0.45;
+    s.connect(f); f.connect(g); g.connect(radio.fx);
+    s.start();
+  }
+
+  function playHit(){
+    if (!radio.ctx || radio.muted) return;
+    var c = radio.ctx;
+    var s = c.createBufferSource();
+    s.buffer = noiseBuf;
+    var f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 620;
+    var g = c.createGain();
+    g.gain.value = 0.6;
+    s.connect(f); f.connect(g); g.connect(radio.fx);
+    s.start();
+  }
+
+  /* ---------- отрисовка города ---------- */
+  function drawCity(){
+    var halfW = W / (2 * scale) + 3;
+    var halfH = H / (2 * scale) + 3;
+    var x0 = cam.x - halfW, x1 = cam.x + halfW;
+    var z0 = cam.z - halfH, z1 = cam.z + halfH;
+
+    ctx.fillStyle = '#10141c';
+    ctx.fillRect(x0, z0, x1 - x0, z1 - z0);
+
+    var bx0 = Math.floor(x0 / PITCH), bx1 = Math.floor(x1 / PITCH);
+    var bz0 = Math.floor(z0 / PITCH), bz1 = Math.floor(z1 / PITCH);
+
+    // кварталы и дома
+    for (var bx = bx0; bx <= bx1; bx++){
+      for (var bz = bz0; bz <= bz1; bz++){
+        var px = bx * PITCH, pz = bz * PITCH;
+
+        ctx.fillStyle = '#1b2130';
+        ctx.fillRect(px, pz, BLOCK, BLOCK);
+
+        ctx.strokeStyle = 'rgba(96,130,176,0.12)';
+        ctx.lineWidth = 0.22;
+        ctx.strokeRect(px + 0.2, pz + 0.2, BLOCK - 0.4, BLOCK - 0.4);
+
+        var blk = getBlock(bx, bz);
+        for (var i = 0; i < blk.buildings.length; i++){
+          var b = blk.buildings[i];
+          var w = b.w, d = b.d;
+          var left = b.x - w / 2, top = b.z - d / 2;
+
+          ctx.fillStyle = 'rgb(' + (26 + b.tone) + ',' + (32 + b.tone) + ',' + (46 + b.tone) + ')';
+          ctx.fillRect(left, top, w, d);
+
+          ctx.strokeStyle = 'rgba(120,165,220,0.14)';
+          ctx.lineWidth = 0.16;
+          ctx.strokeRect(left, top, w, d);
+
+          // лёгкая подсветка крыши
+          ctx.fillStyle = 'rgba(70,110,160,0.06)';
+          ctx.fillRect(left + 0.8, top + 0.8, w - 1.6, d - 1.6);
+
+          for (var wI = 0; wI < b.windows.length; wI++){
+            var win = b.windows[wI];
+            ctx.fillStyle = 'rgba(' + win.c + ',' + win.a + ')';
+            ctx.fillRect(win.x - 0.26, win.z - 0.26, 0.52, 0.52);
+          }
+        }
+      }
+    }
+
+    // разметка
+    ctx.fillStyle = 'rgba(150,163,185,0.32)';
+    for (var vx = bx0; vx <= bx1 + 1; vx++){
+      var lx = vx * PITCH + ROAD_OFF;
+      for (var zz = Math.floor(z0 / 9) * 9; zz < z1; zz += 9){
+        ctx.fillRect(lx - 0.11, zz, 0.22, 3.1);
+      }
+    }
+    for (var hz = bz0; hz <= bz1 + 1; hz++){
+      var lz = hz * PITCH + ROAD_OFF;
+      for (var xx = Math.floor(x0 / 9) * 9; xx < x1; xx += 9){
+        ctx.fillRect(xx, lz - 0.11, 3.1, 0.22);
+      }
+    }
+  }
+
+  /* ---------- отрисовка объектов ---------- */
+  function rr(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawBeam(x, z, h, w, len){
+    ctx.save();
+    ctx.translate(x, z);
+    ctx.rotate(h);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(coneSprite, -w / 2, -len - 0.8, w, len);
+    ctx.restore();
+  }
+
+  function drawBike(){
+    var sp = Math.hypot(car.vx, car.vz);
+    drawBeam(car.x, car.z, car.h, 9, 20);
+
+    ctx.save();
+    ctx.translate(car.x, car.z);
+    ctx.rotate(car.h + (car.lean || 0) * 0.25);
+
+    // тень
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0.22, 0.28, 0.5, 1.2, 0, 0, TAU);
+    ctx.fill();
+
+    // колёса
+    ctx.fillStyle = '#07080c';
+    rr(-0.13, 0.42, 0.26, 0.62, 0.09); ctx.fill();
+    rr(-0.11, -1.02, 0.22, 0.52, 0.09); ctx.fill();
+
+    // маятник
+    ctx.fillStyle = '#10141c';
+    rr(-0.15, -0.3, 0.3, 0.85, 0.08); ctx.fill();
+
+    // бак / корпус
+    var grd = ctx.createLinearGradient(-0.26, 0, 0.26, 0);
+    grd.addColorStop(0, '#1b8fb6');
+    grd.addColorStop(0.5, '#39d2ff');
+    grd.addColorStop(1, '#1b8fb6');
+    ctx.fillStyle = grd;
+    rr(-0.26, -0.62, 0.52, 1.02, 0.22); ctx.fill();
+
+    // хвост
+    ctx.fillStyle = '#156a86';
+    rr(-0.17, 0.34, 0.34, 0.42, 0.11); ctx.fill();
+
+    // гонщик
+    ctx.fillStyle = '#16202e';
+    ctx.beginPath();
+    ctx.ellipse(0, 0.06, 0.33, 0.4, 0, 0, TAU);
+    ctx.fill();
+
+    // шлем
+    ctx.fillStyle = '#3ad1ff';
+    ctx.beginPath();
+    ctx.arc(0, -0.06, 0.26, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.arc(-0.07, -0.13, 0.09, 0, TAU);
+    ctx.fill();
+
+    // руль
+    ctx.strokeStyle = '#9aa6b5';
+    ctx.lineWidth = 0.08;
+    ctx.beginPath();
+    ctx.moveTo(-0.35, -0.5);
+    ctx.lineTo(0.35, -0.5);
+    ctx.stroke();
+
+    // фара
+    ctx.fillStyle = '#fff3d0';
+    ctx.beginPath();
+    ctx.arc(0, -0.72, 0.11, 0, TAU);
+    ctx.fill();
+
+    // стоп-сигнал
+    ctx.fillStyle = '#ff2a3a';
+    rr(-0.09, 0.84, 0.18, 0.12, 0.05);
+    ctx.fill();
+
+    ctx.restore();
+
+    // свечение вокруг гонщика
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(glowCyan, car.x - 2.2, car.z - 2.2, 4.4, 4.4);
+    ctx.restore();
+
+    if (sp > 1){
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.14;
+      ctx.drawImage(glowWarm, car.x - 6, car.z - 6, 12, 12);
+      ctx.restore();
+    }
+  }
+
+  function drawPolice(){
+    for (var i = 0; i < police.length; i++){
+      var p = police[i];
+      drawBeam(p.x, p.z, p.h, 8, 18);
+
+      ctx.save();
+      ctx.translate(p.x, p.z);
+      ctx.rotate(p.h);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      rr(-1.0 + 0.2, -2.0 + 0.25, 2.0, 4.2, 0.3);
+      ctx.fill();
+
+      ctx.fillStyle = '#18233a';
+      rr(-1.0, -2.1, 2.0, 4.2, 0.32); ctx.fill();
+
+      ctx.fillStyle = '#dbe3ee';
+      rr(-1.0, -0.75, 2.0, 1.5, 0.1); ctx.fill();
+
+      ctx.fillStyle = '#0d1524';
+      rr(-0.78, -1.15, 1.56, 2.3, 0.22); ctx.fill();
+
+      ctx.fillStyle = '#2b4c70';
+      rr(-0.7, -1.95, 1.4, 0.55, 0.14); ctx.fill();
+      rr(-0.7, 1.35, 1.4, 0.5, 0.12); ctx.fill();
+
+      ctx.fillStyle = '#ffe9b0';
+      rr(-0.85, -2.16, 0.42, 0.14, 0.05); ctx.fill();
+      rr(0.43, -2.16, 0.42, 0.14, 0.05); ctx.fill();
+      ctx.fillStyle = '#ff3344';
+      rr(-0.8, 2.04, 0.36, 0.12, 0.05); ctx.fill();
+      rr(0.44, 2.04, 0.36, 0.12, 0.05); ctx.fill();
+
+      ctx.restore();
+
+      // мигалки
+      var on = Math.floor(p.strobe * 40) % 2 === 0;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = on ? 0.9 : 0.25;
+      ctx.drawImage(glowRed, p.x - 2.2, p.z - 2.2, 4.4, 4.4);
+      ctx.globalAlpha = on ? 0.25 : 0.9;
+      ctx.drawImage(glowBlue, p.x - 2.2, p.z - 2.2, 4.4, 4.4);
+      ctx.restore();
+    }
+  }
+
+  function drawBullets(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (var i = 0; i < bullets.length; i++){
+      var b = bullets[i];
+      ctx.strokeStyle = 'rgba(255,214,110,0.95)';
+      ctx.lineWidth = 0.16;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.z);
+      ctx.lineTo(b.x - b.vx * 0.022, b.z - b.vz * 0.022);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,240,180,0.9)';
+      ctx.beginPath();
+      ctx.arc(b.x, b.z, 0.16, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawParticles(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < particles.length; i++){
+      var p = particles[i];
+      var a = Math.max(0, p.life / p.max);
+      ctx.fillStyle = 'rgba(' + p.r + ',' + p.g + ',' + p.b + ',' + (a * 0.85) + ')';
+      ctx.beginPath();
+      ctx.arc(p.x, p.z, 0.14 + a * 0.2, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ---------- камера и рендер ---------- */
+  function updateCamera(dt){
+    var fx = Math.sin(car.h), fz = -Math.cos(car.h);
+    var speed = Math.hypot(car.vx, car.vz);
+    var lead = 4 + speed * 0.06;
+    var tx = car.x + fx * lead;
+    var tz = car.z + fz * lead;
+    var k = 1 - Math.pow(0.0008, dt);
+    cam.x += (tx - cam.x) * k;
+    cam.z += (tz - cam.z) * k;
+  }
+
+  var streaks = [];
+  for (var si = 0; si < 44; si++){
+    streaks.push({
+      a: Math.random() * TAU,
+      r: 0.25 + Math.random() * 0.75,
+      len: 0.1 + Math.random() * 0.22,
+      sp: 0.6 + Math.random() * 1.6
+    });
+  }
+
+  function drawSpeedLines(k){
+    var cx = W / 2, cy = H / 2;
+    var maxR = Math.hypot(W, H) * 0.55;
+    var t = performance.now() * 0.001;
+    ctx.save();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (var i = 0; i < streaks.length; i++){
+      var s = streaks[i];
+      var phase = (t * s.sp + i * 0.13) % 1;
+      var r0 = maxR * (0.2 + s.r * 0.5) + maxR * phase * 0.3;
+      var r1 = r0 + maxR * s.len * (0.4 + k);
+      var ca = Math.cos(s.a), sa = Math.sin(s.a);
+      ctx.strokeStyle = 'rgba(180,225,255,' + (0.03 + 0.13 * k) + ')';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + ca * r0, cy + sa * r0);
+      ctx.lineTo(cx + ca * r1, cy + sa * r1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function render(){
+    var spdRatio = Math.min(1, Math.hypot(car.vx, car.vz) / MAX_SPEED);
+    var vs = scale * (1 - 0.32 * spdRatio);
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#07080d';
+    ctx.fillRect(0, 0, W, H);
+
+    var shx = 0, shz = 0;
+    if (shakeAmt > 0.001){
+      shx = (Math.random() - 0.5) * shakeAmt * 14;
+      shz = (Math.random() - 0.5) * shakeAmt * 14;
+    }
+
+    ctx.save();
+    ctx.translate(W / 2 + shx, H / 2 + shz);
+    ctx.scale(vs, vs);
+    ctx.translate(-cam.x, -cam.z);
+
+    drawCity();
+    drawPolice();
+    drawBullets();
+    drawBike();
+    drawParticles();
+
+    ctx.restore();
+
+    if (running && spdRatio > 0.32) drawSpeedLines(spdRatio);
+  }
+
+  /* ---------- HUD ---------- */
+  function fmtTime(s){
+    var m = Math.floor(s / 60);
+    var ss = Math.floor(s % 60);
+    return m + ':' + (ss < 10 ? '0' : '') + ss;
+  }
+
+  function updateHUD(){
+    var speed = Math.hypot(car.vx, car.vz) * 3.6;
+    spdEl.textContent = String(Math.round(speed));
+    distEl.textContent = (dist / 1000).toFixed(2);
+    timeEl.textContent = fmtTime(elapsed);
+    copsEl.textContent = String(police.length);
+
+    var stars = Math.min(5, 1 + Math.floor(elapsed / 22));
+    var s = '';
+    for (var i = 0; i < 5; i++) s += i < stars ? '★' : '☆';
+    starsEl.textContent = s;
+
+    hurtT = Math.max(0, hurtT - 0.02);
+    hurtEl.style.opacity = hurtT.toFixed(2);
+
+    if (toastTimer > 0){
+      toastTimer -= 0.016;
+      if (toastTimer <= 0) msgEl.classList.remove('on');
+    }
+  }
+
+  /* ---------- сброс ---------- */
+  function resetCar(){
+    var rx = ROAD_OFF + PITCH * Math.round((car.x - ROAD_OFF) / PITCH);
+    var rz = ROAD_OFF + PITCH * Math.round((car.z - ROAD_OFF) / PITCH);
+    car.x = rx; car.z = rz;
+    car.vx = car.vz = 0;
+    car.h = 0;
+    cam.x = rx; cam.z = rz;
+    toast('Мотоцикл возвращён на дорогу');
+  }
+
+  /* ---------- пауза ---------- */
+  var pauseEl = document.getElementById('pause');
+
+  function togglePause(force){
+    var next = (typeof force === 'boolean') ? force : !paused;
+    if (next === paused) return;
+    paused = next;
+    if (paused){
+      running = false;
+      pauseEl.hidden = false;
+      pauseRadio();
+    } else {
+      pauseEl.hidden = true;
+      running = true;
+      last = 0;
+      resumeRadio();
+    }
+  }
+
+  function restartRun(){
+    car.x = 29; car.z = 29;
+    car.vx = 0; car.vz = 0; car.h = 0;
+    cam.x = 29; cam.z = 29;
+    police.length = 0;
+    bullets.length = 0;
+    particles.length = 0;
+    elapsed = 0;
+    dist = 0;
+    spawnTimer = 1.2;
+    saidAlarm = false;
+    saidFire = false;
+    if (paused) togglePause(false);
+    else { running = true; last = 0; }
+    toast('Новая погоня');
+  }
+
+  /* ---------- цикл ---------- */
+  var last = 0;
+
+  function loop(now){
+    requestAnimationFrame(loop);
+    if (!last) last = now;
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (running){
+      elapsed += dt;
+      updatePlayer(dt);
+      updatePolice(dt);
+      updateBullets(dt);
+      updateParticles(dt);
+      updateCamera(dt);
+      updateHUD();
+      shakeAmt *= Math.exp(-6 * dt);
+      pruneBlocks(car.x, car.z);
+    } else if (!paused) {
+      var t = now * 0.0003;
+      cam.x = car.x + Math.cos(t) * 9;
+      cam.z = car.z + Math.sin(t) * 9;
+    }
+
+    render();
+  }
+
+  /* ---------- ввод ---------- */
+  function setKey(code, down){
+    if (code === 'ArrowUp' || code === 'KeyW') keys.up = down;
+    else if (code === 'ArrowDown' || code === 'KeyS') keys.down = down;
+    else if (code === 'ArrowLeft' || code === 'KeyA') keys.left = down;
+    else if (code === 'ArrowRight' || code === 'KeyD') keys.right = down;
+    else if (code === 'Space') keys.space = down;
+  }
+
+  window.addEventListener('keydown', function(e){
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) e.preventDefault();
+    if (e.code === 'Escape' && (running || paused)){ e.preventDefault(); togglePause(); return; }
+    setKey(e.code, true);
+    if (e.code === 'KeyR' && running) resetCar();
+    if (e.code === 'KeyM') toggleMute();
+  });
+
+  window.addEventListener('keyup', function(e){ setKey(e.code, false); });
+  window.addEventListener('blur', function(){
+    keys.up = keys.down = keys.left = keys.right = keys.space = false;
+  });
+
+  document.getElementById('btnStart').addEventListener('click', function(){
+    startEl.classList.add('gone');
+    startRadio();
+    running = true;
+    last = 0;
+    toast('Уходите от погони — здоровье бесконечное');
+  });
+
+  document.getElementById('btnResume').addEventListener('click', function(){ togglePause(false); });
+  document.getElementById('btnRestart').addEventListener('click', restartRun);
+  document.getElementById('prevTrack').addEventListener('click', function(){ switchTrack(-1); });
+  document.getElementById('nextTrack').addEventListener('click', function(){ switchTrack(1); });
+  document.getElementById('addTracks').addEventListener('click', function(){
+    document.getElementById('fileInput').click();
+  });
+  document.getElementById('fileInput').addEventListener('change', function(e){
+    if (e.target.files && e.target.files.length) addUserFiles(e.target.files);
+    e.target.value = '';
+  });
+  document.getElementById('vol').addEventListener('input', function(e){
+    setVolume(+e.target.value / 100);
+  });
+
+  /* ---------- старт ---------- */
+  resize();
+  setVolume(radio.volume);
+  updateTrackLabel();
+  cam.x = car.x;
+  cam.z = car.z;
+  requestAnimationFrame(loop);
+
+  window.__pg2 = {
+    car: car, police: police, bullets: bullets, keys: keys, radio: radio,
+    state: function(){
+      return {
+        x: Math.round(car.x), z: Math.round(car.z),
+        speed: Math.round(Math.hypot(car.vx, car.vz) * 3.6),
+        police: police.length, bullets: bullets.length,
+        blocks: blockCache.size, running: running
+      };
+    }
+  };
+})();
+</script>
+</body>
+</html>
+
